@@ -1,0 +1,173 @@
+@startuml
+title Library Management System
+skinparam classAttributeIconSize 0
+hide empty members
+
+package model {
+    abstract class LibraryItem {
+        - id : String
+        - title : String
+        - loanPeriodDays : int
+        + getId() : String
+        + getTitle() : String
+        + getLoanPeriodDays() : int
+    }
+    class Book
+    class DVD
+    class Magazine
+    abstract class Patron {
+        - id : String
+        - name : String
+        + getId() : String
+        + getName() : String
+        + borrowingLimit() : int
+        + calculateOverdueFine(overdueDays : long) : BigDecimal
+    }
+    class Student
+    class Faculty
+    class Loan {
+        - id : long
+        - borrowedOn : LocalDate
+        - dueOn : LocalDate
+        - returnedOn : Optional<LocalDate>
+        + returnOn(date : LocalDate) : Loan
+        + calculateFine(asOf : LocalDate) : BigDecimal
+        + isActive() : boolean
+        + getId() : long
+        + getItem() : LibraryItem
+        + getPatron() : Patron
+        + getBorrowedOn() : LocalDate
+        + getDueOn() : LocalDate
+        + getReturnedOn() : Optional<LocalDate>
+    }
+}
+
+package strategy {
+    interface BorrowingStrategy {
+        + borrowingLimit() : int
+        + calculateOverdueFine(overdueDays : long) : BigDecimal
+    }
+    class StudentBorrowingStrategy
+    class FacultyBorrowingStrategy
+}
+
+package service {
+    class Library {
+        - outstandingFines : Map<String, BigDecimal>
+        - nextLoanId : long
+        + addItem(item : LibraryItem) : void
+        + registerPatron(patron : Patron) : void
+        + borrowItem(itemId : String, patronId : String, borrowedOn : LocalDate) : Loan
+        + returnItem(loanId : long, returnedOn : LocalDate) : Loan
+        + calculateOverdueFine(loanId : long, asOf : LocalDate) : BigDecimal
+        + payFine(patronId : String, amount : BigDecimal) : BigDecimal
+        + getOutstandingFine(patronId : String) : BigDecimal
+        + isItemAvailable(itemId : String) : boolean
+        + addObserver(observer : LibraryObserver) : void
+        + removeObserver(observer : LibraryObserver) : void
+    }
+}
+
+package observer {
+    interface LibraryObserver {
+        + onEvent(event : LibraryEvent) : void
+    }
+    class LibraryEvent <<record>> {
+        + type() : Type
+        + patronId() : String
+        + loan() : Optional<Loan>
+        + amount() : BigDecimal
+    }
+    enum "LibraryEvent.Type" as EventType {
+        BORROWED
+        RETURNED
+        FINE_PAID
+    }
+    class ActivityLogObserver {
+        + onEvent(event : LibraryEvent) : void
+        + getEvents() : List<LibraryEvent>
+    }
+    class LibraryStatisticsObserver {
+        - borrowCount : long
+        - returnCount : long
+        - paymentCount : long
+        - finesAssessed : BigDecimal
+        - finesPaid : BigDecimal
+        + onEvent(event : LibraryEvent) : void
+        + getBorrowCount() : long
+        + getReturnCount() : long
+        + getPaymentCount() : long
+        + getFinesAssessed() : BigDecimal
+        + getFinesPaid() : BigDecimal
+    }
+}
+
+package exception {
+    abstract class LibraryException
+    class DuplicateItemException
+    class DuplicatePatronException
+    class ItemNotFoundException
+    class PatronNotFoundException
+    class ItemNotAvailableException
+    class BorrowLimitExceededException
+    class LoanNotFoundException
+    class InvalidReturnException
+    class InvalidPaymentException
+    class InvalidDateException
+    class InvalidInputException
+}
+
+class RuntimeException <<Java>>
+LibraryItem <|-- Book
+LibraryItem <|-- DVD
+LibraryItem <|-- Magazine
+Patron <|-- Student
+Patron <|-- Faculty
+BorrowingStrategy <|.. StudentBorrowingStrategy
+BorrowingStrategy <|.. FacultyBorrowingStrategy
+Patron --> "1" BorrowingStrategy : policy
+Patron ..> LibraryItem : text validation
+Student ..> StudentBorrowingStrategy : creates
+Faculty ..> FacultyBorrowingStrategy : creates
+Loan --> "1" LibraryItem : item
+Loan --> "1" Patron : borrower
+
+Library --> "0..*" LibraryItem : catalog
+Library --> "0..*" Patron : registry
+Library --> "0..*" Loan : current snapshots
+Library --> "0..*" LibraryObserver : subscribers
+Library ..> LibraryEvent : publishes
+LibraryObserver ..> LibraryEvent : receives
+LibraryObserver <|.. ActivityLogObserver
+LibraryObserver <|.. LibraryStatisticsObserver
+ActivityLogObserver --> "0..*" LibraryEvent : history
+LibraryEvent --> "0..1" Loan : snapshot
+LibraryEvent --> "1" EventType : type
+
+RuntimeException <|-- LibraryException
+LibraryException <|-- DuplicateItemException
+LibraryException <|-- DuplicatePatronException
+LibraryException <|-- ItemNotFoundException
+LibraryException <|-- PatronNotFoundException
+LibraryException <|-- ItemNotAvailableException
+LibraryException <|-- BorrowLimitExceededException
+LibraryException <|-- LoanNotFoundException
+LibraryException <|-- InvalidReturnException
+LibraryException <|-- InvalidPaymentException
+LibraryException <|-- InvalidDateException
+LibraryException <|-- InvalidInputException
+Library ..> DuplicateItemException
+Library ..> DuplicatePatronException
+Library ..> ItemNotFoundException
+Library ..> PatronNotFoundException
+Library ..> ItemNotAvailableException
+Library ..> BorrowLimitExceededException
+Library ..> LoanNotFoundException
+Library ..> InvalidPaymentException
+Library ..> InvalidInputException
+Loan ..> InvalidDateException
+Loan ..> InvalidReturnException
+Loan ..> InvalidInputException
+Patron ..> InvalidInputException
+LibraryItem ..> InvalidInputException
+@enduml
